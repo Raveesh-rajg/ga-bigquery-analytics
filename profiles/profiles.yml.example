@@ -1,0 +1,14 @@
+# Copy to ~/.dbt/profiles.yml (or set DBT_PROFILES_DIR) and fill the keyfile path.
+ga_bigquery_analytics:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: service-account
+      keyfile: /path/to/data-portfolio-497401-*.json
+      project: data-portfolio-497401
+      dataset: ga_analytics          # models land in ga_analytics_staging / _marts
+      location: US                   # the public GA sample lives in US
+      threads: 4
+      job_execution_timeout_seconds: 300
+      maximum_bytes_billed: 2000000000   # 2 GB hard cap per query — cost guardrail

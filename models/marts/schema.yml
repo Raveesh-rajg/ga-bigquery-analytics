@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: stg_ga_sessions
+    description: One row per session; nested GA session fields flattened, revenue de-scaled from micros.
+    columns:
+      - name: session_key
+        description: fullVisitorId + visitId — visitId alone is not unique.
+        tests: [not_null, unique]
+      - name: transaction_revenue
+        description: Session revenue in currency units (source is micros / 1e6).
+
+  - name: stg_ga_hit_products
+    description: One row per (session, hit, product) after double UNNEST; ecommerce actions mapped to names.
+    columns:
+      - name: session_key
+        tests: [not_null]
+      - name: ecommerce_action
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['product_list_click', 'product_detail_view', 'add_to_cart',
+                         'remove_from_cart', 'checkout', 'purchase', 'refund', 'other']
+
+  - name: mart_traffic_acquisition
+    description: Date x channel x device acquisition and conversion metrics.
+    columns:
+      - name: sessions
+        tests: [not_null]
+
+  - name: mart_ecommerce_funnel
+    description: Session-counted funnel stages and step conversion by date/device/channel.
+    tests:
+      - expression_holds:
+          arguments:
+            expression: "sessions_purchase <= sessions_product_view"
+
+  - name: mart_product_revenue
+    description: Product-level interest and purchased revenue by date.

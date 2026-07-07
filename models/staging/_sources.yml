@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: ga_sample
+    description: >
+      Google Analytics 360 sample (Google Merchandise Store), public dataset.
+      Sharded daily tables ga_sessions_YYYYMMDD, 2016-08-01 to 2017-08-01.
+      Deeply nested: totals RECORD, trafficSource RECORD, hits REPEATED RECORD
+      with hits.product REPEATED inside it.
+    database: bigquery-public-data
+    schema: google_analytics_sample
+    tables:
+      - name: ga_sessions
+        identifier: ga_sessions_*
+        description: One row per session (visit). Filter shards via _TABLE_SUFFIX.
