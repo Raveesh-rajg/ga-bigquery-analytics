@@ -1,4 +1,4 @@
-# GA Analytics Platform — BigQuery + dbt + Looker Studio + Gemini NL-to-SQL
+# Digital Analytics Governance Platform | BigQuery, dbt, and guarded NL-to-SQL
 
 The Google Analytics 360 sample dataset (Google Merchandise Store, 366 daily
 session shards, deeply nested) modeled with dbt into flat, tested marts on
