@@ -5,12 +5,12 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "nl2sql"))
 
-from nl2sql import validate, GuardError
+from nl2sql import validate, GuardError, PROJECT, DATASET
 
 
 class TestValidate:
     def test_clean_select_passes_and_gets_limit(self):
-        s = validate("SELECT channel_grouping, SUM(revenue) FROM `p.d.mart_traffic_acquisition` GROUP BY 1")
+        s = validate(f"SELECT channel_grouping, SUM(revenue) FROM `{PROJECT}.{DATASET}.mart_traffic_acquisition` GROUP BY 1")
         assert "LIMIT 500" in s
 
     def test_existing_limit_kept(self):

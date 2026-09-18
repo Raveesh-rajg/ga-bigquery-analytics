@@ -37,14 +37,15 @@ select
     channel_grouping,
 
     countif(viewed_product)   as sessions_product_view,
-    countif(added_to_cart)    as sessions_add_to_cart,
-    countif(reached_checkout) as sessions_checkout,
-    countif(purchased)        as sessions_purchase,
+    countif(viewed_product and added_to_cart) as sessions_add_to_cart,
+    countif(viewed_product and added_to_cart and reached_checkout) as sessions_checkout,
+    countif(viewed_product and added_to_cart and reached_checkout and purchased) as sessions_purchase,
 
-    safe_divide(countif(added_to_cart),    countif(viewed_product))   as view_to_cart_rate,
-    safe_divide(countif(reached_checkout), countif(added_to_cart))    as cart_to_checkout_rate,
-    safe_divide(countif(purchased),        countif(reached_checkout)) as checkout_to_purchase_rate,
-    safe_divide(countif(purchased),        countif(viewed_product))   as view_to_purchase_rate
+    -- Closed, session-level co-occurrence funnel. This does not claim event ordering.
+    safe_divide(countif(viewed_product and added_to_cart), countif(viewed_product)) as view_to_cart_rate,
+    safe_divide(countif(viewed_product and added_to_cart and reached_checkout), countif(viewed_product and added_to_cart)) as cart_to_checkout_rate,
+    safe_divide(countif(viewed_product and added_to_cart and reached_checkout and purchased), countif(viewed_product and added_to_cart and reached_checkout)) as checkout_to_purchase_rate,
+    safe_divide(countif(viewed_product and added_to_cart and reached_checkout and purchased), countif(viewed_product)) as view_to_purchase_rate
 
 from with_device
 group by 1, 2, 3

@@ -78,35 +78,32 @@ class GuardedSQL:
 
 
 def validate(sql: str) -> str:
-    s = sql.strip().rstrip(";").strip()
-    s = re.sub(r"^```(?:sql)?|```$", "", s, flags=re.MULTILINE).strip()
-    if ";" in s:
-        raise GuardError("multiple statements not allowed")
-    first = s.split(None, 1)[0].lower() if s else ""
-    if first not in ("select", "with"):
-        raise GuardError(f"must start with SELECT/WITH, got '{first}'")
-    if m := FORBIDDEN.search(s):
-        raise GuardError(f"forbidden keyword: {m.group(0)}")
-
-    refs = re.findall(r"\b(?:from|join)\s+`?([\w.\-]+)`?", s, re.IGNORECASE)
-    ctes = {c.lower() for c in re.findall(r"(\w+)\s+as\s*\(", s, re.IGNORECASE)}
-    for ref in refs:
-        table = ref.split(".")[-1].lower()
-        if table not in {t.lower() for t in ALLOWED_TABLES} and table not in ctes:
-            raise GuardError(f"table not allowed: {ref} (marts only)")
-
-    if not re.search(r"\blimit\s+\d+\b", s, re.IGNORECASE):
-        s += f"\nLIMIT {ROW_LIMIT}"
-    return s
+    if __package__:
+        from .sql_guard import guarded_select
+    else:
+        from sql_guard import guarded_select
+    sql = re.sub(r"^```(?:sql)?|```$", "", sql.strip(), flags=re.MULTILINE).strip()
+    try:
+        return guarded_select(sql, dialect="bigquery", allowed=ALLOWED_TABLES,
+                              row_limit=ROW_LIMIT, project=PROJECT, dataset=DATASET)
+    except ValueError as exc:
+        raise GuardError(str(exc)) from exc
 
 
 def generate_sql(question: str, model=None) -> str:
     """Gemini call isolated here so tests can inject a fake."""
     if model is None:
-        import google.generativeai as genai
-
-        genai.configure(api_key=os.environ["GEMINI_API_KEY"])
-        model = genai.GenerativeModel("gemini-2.0-flash", system_instruction=SYSTEM)
+        from google import genai
+        from google.genai import types
+        # Model availability is account/region dependent; select it explicitly.
+        with genai.Client(api_key=os.environ["GEMINI_API_KEY"]) as client:
+            response = client.models.generate_content(
+                model=os.environ["GEMINI_MODEL"], contents=question,
+                config=types.GenerateContentConfig(system_instruction=SYSTEM),
+            )
+            if not response.text:
+                raise GuardError("The model returned no SQL")
+            return response.text
     resp = model.generate_content(question)
     return resp.text
 

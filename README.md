@@ -1,59 +1,59 @@
-# Digital Analytics Governance Platform | BigQuery, dbt, and guarded NL-to-SQL
+# Digital Analytics Governance
 
-The Google Analytics 360 sample dataset (Google Merchandise Store, 366 daily
-session shards, deeply nested) modeled with dbt into flat, tested marts on
-BigQuery, visualized in Looker Studio, and queryable in plain English through
-a Gemini NL-to-SQL app with cost guardrails.
+Flatten the public Google Analytics sample into traffic, funnel and product marts, with a guarded Gemini query interface.
 
-## Status: code-complete, parse-verified; execution happens on your machine
+## Implementation and validation
 
-Built in a network-restricted environment: `dbt parse` passes (models, Jinja,
-YAML validated) and the NL-to-SQL guardrails have **10 passing unit tests**,
-but no BigQuery job has been run from here. `RUN_INSTRUCTIONS.md` is the
-exact, ordered path to first light; record the run results there.
+Five dbt models are supplied; 20 offline guard tests pass. BigQuery dbt execution, Gemini calls and the Looker Studio report remain unverified. The selected GCP project was inspected in sandbox mode; no datasets were listed.
 
-## Why the models look the way they do
+Automated checks: **20 tests**. The GitHub Actions run linked above the file browser is the current CI result. Local checks and external integrations are separate claims.
 
-- **Nested GA is flattened exactly once.** `stg_ga_sessions` (session scope)
-  and `stg_ga_hit_products` (double `UNNEST`: hits, then products within hits)
-  are the only models that know GA is nested. Everything downstream reads
-  flat, named columns — including `eCommerceAction.action_type`'s magic
-  strings ('2' = detail view, '6' = purchase), mapped to names in staging.
-- **Two scopes, never mixed.** Traffic metrics (sessions, bounces) come from
-  session scope; funnel stages from hit scope. `CROSS JOIN UNNEST` silently
-  drops hitless sessions, which is fine for funnels and wrong for traffic —
-  keeping the scopes in separate models makes the mistake impossible.
-- **The funnel counts sessions, not hits.** "1,000 add-to-carts" could be 20
-  enthusiastic sessions; step-conversion percentages only mean something at a
-  consistent unit (see docstring in `mart_ecommerce_funnel.sql`).
-- **`_TABLE_SUFFIX` range is var-driven and defaults narrow** (June–July
-  2017). The sharded table's full range is the classic accidental-cost
-  mistake; widening the window is a deliberate `vars` change.
-- **`maximum_bytes_billed: 2GB`** in the profile — the engine-level backstop.
+## Reproduce locally
 
-## NL-to-SQL guardrails (unit-tested)
+Use Python 3.12. Run from this repository’s root in a fresh virtual environment.
 
-Marts-only table allowlist (raw `ga_sessions_*` is unreachable by
-construction), SELECT/WITH-only + DDL/DML denylist, single statement, LIMIT
-injection, and a **dry-run cost gate**: estimated bytes are checked against a
-200 MB cap before execution, and the executed job carries
-`maximum_bytes_billed` so BigQuery enforces it regardless. Prompt rules also
-tell Gemini to recompute rates from counts (never AVG a rate column) — but
-the enforcement lives in code, the prompt is advisory.
-
-## Looker Studio
-
-`docs/LOOKER_STUDIO_SPEC.md`: three pages (Acquisition, Funnel, Products),
-one mart per page, field-by-field.
-
-## Layout
-
+```sh
+python -m venv .venv
+# Activate .venv for your shell, then:
+python -m pip install -r requirements.txt
 ```
-models/staging/   _sources.yml + 2 flattening models (the only nested-aware code)
-models/marts/     3 marts + schema.yml tests (incl. custom expression_holds test)
-macros/           expression_holds generic test (replaces a dbt_utils dep)
-nl2sql/           Gemini app + guardrails; app.py = Streamlit UI
-tests/            10 guardrail unit tests (run anywhere, no GCP needed)
-profiles/         profiles.yml.example with cost caps
-RUN_INSTRUCTIONS.md
+
+For repositories using `src/`, set the import path before running commands:
+
+```powershell
+# PowerShell
+$env:PYTHONPATH="src"
 ```
+```sh
+# macOS/Linux
+export PYTHONPATH=src
+```
+
+```sh
+python -m pytest tests -q
+```
+
+## Open the local application
+
+```sh
+python -m streamlit run nl2sql/app.py
+```
+
+## Data and interpretation
+
+The intended source is the public Google Analytics sample; local tests exercise SQL guards without accessing that source. No website performance results are claimed from an unexecuted warehouse build.
+
+## Inspect the work
+
+- [`tests/`](tests/) — executable checks and examples.
+- [`docs/`](docs/) — methodology, integration specifications and the historical design.
+- [Portfolio](https://raveesh-rajg.github.io/) — project directory.
+
+## Completion boundary
+
+Passing local tests establishes the checks listed in this repository. It does not establish cloud deployment, real-data quality, production security, or native BI rendering unless an explicit verification record says so.
+
+## External validation
+
+See [`RUN_INSTRUCTIONS.md`](RUN_INSTRUCTIONS.md). Configure `GCP_PROJECT`, `GA_DATASET`, `GEMINI_API_KEY` and `GEMINI_MODEL` for live use. Query guards qualify permitted marts to that project/dataset and clamp the outer result limit. BigQuery dry-run estimates and `maximum_bytes_billed` bound scan cost separately.
+
